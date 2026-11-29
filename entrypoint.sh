@@ -7,8 +7,8 @@ alembic upgrade head
 # Executa o bootstrap inicial da aplicação (ex: admin padrão)
 python -m src.simcc_admin.bootstrap
 
-# Prefixo de rota (aceita ROOT_PATH ou ADMIN_ROOT_PATH)
-EFFECTIVE_ROOT_PATH="${ROOT_PATH:-$ADMIN_ROOT_PATH}"
+# Prefixo de rota (aceita ROOT_PATH, ADMIN_ROOT_PATH, API_ROOT_PATH ou FASTAPI_ROOT_PATH)
+EFFECTIVE_ROOT_PATH="${ROOT_PATH:-${ADMIN_ROOT_PATH:-${API_ROOT_PATH:-$FASTAPI_ROOT_PATH}}}"
 
 # Inicia a aplicação
 if [ -n "$EFFECTIVE_ROOT_PATH" ]; then
