@@ -1,3 +1,4 @@
+from datetime import datetime
 from http import HTTPStatus
 from typing import Annotated, Any
 from uuid import UUID
@@ -135,6 +136,38 @@ async def list_etl_routines() -> list[Any]:
         raise HTTPException(
             status_code=HTTPStatus.BAD_GATEWAY,
             detail="Unexpected response format from ETL /routines",
+        )
+    return data
+
+
+@router.get(
+    "/consistencia/export",
+    response_model=list[Any],
+    dependencies=[admin_dep],
+    summary="Exporta relatórios de consistência do ETL",
+)
+async def export_etl_consistencia(
+    apenas_ultimos: bool = False,
+    desde: datetime | None = None,
+    tipo: str | None = None,
+    limit: Annotated[int, Query(ge=1, le=500)] = 100,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> list[Any]:
+    params: dict[str, Any] = {
+        "apenas_ultimos": apenas_ultimos,
+        "limit": limit,
+        "offset": offset,
+    }
+    if desde is not None:
+        params["desde"] = desde.isoformat()
+    if tipo and tipo.strip():
+        params["tipo"] = tipo.strip()
+
+    data = await _request_etl("GET", "/consistencia/export", params=params)
+    if not isinstance(data, list):
+        raise HTTPException(
+            status_code=HTTPStatus.BAD_GATEWAY,
+            detail="Unexpected response format from ETL /consistencia/export",
         )
     return data
 

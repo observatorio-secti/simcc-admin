@@ -11,6 +11,11 @@ def test_etl_requires_admin(client, user, token_generator):
     res = client.get("/etl/routines", headers={"Authorization": f"Bearer {token}"})
     assert res.status_code == HTTPStatus.FORBIDDEN
 
+    res_export = client.get(
+        "/etl/consistencia/export", headers={"Authorization": f"Bearer {token}"}
+    )
+    assert res_export.status_code == HTTPStatus.FORBIDDEN
+
 
 def test_etl_routes_proxy_and_errors(admin_client, admin_user, monkeypatch):
     run_id = str(uuid4())
@@ -22,6 +27,25 @@ def test_etl_routes_proxy_and_errors(admin_client, admin_user, monkeypatch):
 
         if request.method == "GET" and request.url.path == "/routines":
             return httpx.Response(200, json=["lattes_extract", "openalex_enrich"])
+
+        if request.method == "GET" and request.url.path == "/consistencia/export":
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "id": run_id,
+                        "pipeline_log_id": None,
+                        "escopo": "simcc",
+                        "estado": "COMPLETED",
+                        "iniciado_em": "2026-11-22T05:00:00Z",
+                        "finalizado_em": "2026-11-22T05:01:00Z",
+                        "antes": {},
+                        "depois": {},
+                        "resultado": {},
+                        "erro": None,
+                    }
+                ],
+            )
 
         if request.method == "POST" and request.url.path == "/runs":
             import json
@@ -103,6 +127,27 @@ def test_etl_routes_proxy_and_errors(admin_client, admin_user, monkeypatch):
     assert r_routines.status_code == HTTPStatus.OK
     assert r_routines.json() == ["lattes_extract", "openalex_enrich"]
     assert captured["headers"]["x-etl-api-key"] == "secret-key"
+
+    # GET /etl/consistencia/export
+    r_export = admin_client.get(
+        "/etl/consistencia/export",
+        params={
+            "apenas_ultimos": True,
+            "desde": "2026-11-22T05:00:00Z",
+            "tipo": "lattes",
+            "limit": 10,
+            "offset": 0,
+        },
+    )
+    assert r_export.status_code == HTTPStatus.OK
+    assert len(r_export.json()) == 1
+    assert r_export.json()[0]["escopo"] == "simcc"
+    assert captured["headers"]["x-etl-api-key"] == "secret-key"
+    assert "apenas_ultimos=true" in captured["url"]
+    assert "tipo=lattes" in captured["url"]
+    assert "limit=10" in captured["url"]
+    assert "offset=0" in captured["url"]
+    assert "desde=2026-11-22T05%3A00%3A00" in captured["url"]
 
     # POST /etl/runs injeta triggered_by do token
     r_trigger = admin_client.post(
