@@ -3,5 +3,5 @@ services:
     build: .
     entrypoint: ./entrypoint.sh
     ports:
-      - "127.0.0.1:${ADMIN_API_PORT}:8000"
+      - "127.0.0.1:${ADMIN_API_PORT:-8060}:8000"
     env_file: .env
