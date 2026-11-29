@@ -143,7 +143,6 @@ async def list_etl_routines() -> list[Any]:
 @router.get(
     "/consistencia/export",
     response_model=list[Any],
-    dependencies=[admin_dep],
     summary="Exporta relatórios de consistência do ETL",
 )
 async def export_etl_consistencia(

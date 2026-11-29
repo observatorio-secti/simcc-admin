@@ -11,10 +11,44 @@ def test_etl_requires_admin(client, user, token_generator):
     res = client.get("/etl/routines", headers={"Authorization": f"Bearer {token}"})
     assert res.status_code == HTTPStatus.FORBIDDEN
 
-    res_export = client.get(
+
+def test_etl_consistencia_export_is_public(client, user, token_generator, monkeypatch):
+    run_id = str(uuid4())
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET" and request.url.path == "/consistencia/export":
+            return httpx.Response(
+                200,
+                json=[
+                    {
+                        "id": run_id,
+                        "escopo": "simcc",
+                        "estado": "COMPLETED",
+                    }
+                ],
+            )
+        return httpx.Response(404, json={"detail": "Not found"})
+
+    monkeypatch.setattr(
+        etl_router,
+        "_get_etl_client",
+        lambda: httpx.AsyncClient(
+            base_url="http://etl.local",
+            headers={"X-ETL-API-Key": "secret-key"},
+            transport=httpx.MockTransport(handler),
+        ),
+    )
+
+    res_anon = client.get("/etl/consistencia/export")
+    assert res_anon.status_code == HTTPStatus.OK
+    assert res_anon.json()[0]["id"] == run_id
+
+    token = token_generator(user)
+    res_user = client.get(
         "/etl/consistencia/export", headers={"Authorization": f"Bearer {token}"}
     )
-    assert res_export.status_code == HTTPStatus.FORBIDDEN
+    assert res_user.status_code == HTTPStatus.OK
+    assert res_user.json()[0]["escopo"] == "simcc"
 
 
 def test_etl_routes_proxy_and_errors(admin_client, admin_user, monkeypatch):
