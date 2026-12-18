@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -237,3 +237,22 @@ class EtlRunLogsResponse(BaseModel):
     lines: list[dict[str, Any]]
     next_offset: int
     status: str
+
+
+# --- Construtor de tabelas (exportação) ---
+
+
+class DatasetExportRequest(BaseModel):
+    # A spec é validada pelo simcc-back
+    spec: dict[str, Any]
+    format: Literal["xlsx", "csv", "parquet"]
+
+
+class DatasetExportResult(BaseModel):
+    url: str
+    file_name: str
+    format: Literal["xlsx", "csv", "parquet"]
+    rows: int
+    size_bytes: int
+    expires_at: datetime
+    data_as_of: datetime | None = None

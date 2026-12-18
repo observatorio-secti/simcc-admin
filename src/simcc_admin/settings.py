@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     ETL_API_URL: str = ""
     ETL_API_KEY: str = ""
 
+    # Integração servidor-servidor com o simcc-back (exportação de tabelas)
+    SIMCC_API_URL: str = ""
+    SIMCC_INTERNAL_API_KEY: str = ""
+
     # Origens permitidas no CORS (separadas por vírgula)
     CORS_ORIGINS: str = "http://localhost:8080"
 
