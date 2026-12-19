@@ -133,7 +133,35 @@ def test_export_url_not_configured(admin_client, admin_token, monkeypatch):
     assert res.status_code == HTTPStatus.BAD_GATEWAY
 
 
-@pytest.mark.parametrize("back_status", [401, 403, 500])
+def test_export_key_not_configured(admin_client, admin_token, monkeypatch):
+    monkeypatch.setenv("SIMCC_API_URL", "http://back.local")
+    monkeypatch.setenv("SIMCC_INTERNAL_API_KEY", "")
+    res = admin_client.post(
+        "/datasets/exports",
+        json=BODY,
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert res.status_code == HTTPStatus.BAD_GATEWAY
+    assert res.json()["detail"] == "SIMCC internal API key is not configured"
+
+
+def test_export_forwards_back_timeout(admin_client, admin_token, mock_back):
+    mock_back(
+        lambda request: httpx.Response(
+            504,
+            json={"error": {"code": "query_timeout", "message": "Demorou"}},
+        )
+    )
+    res = admin_client.post(
+        "/datasets/exports",
+        json=BODY,
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert res.status_code == HTTPStatus.GATEWAY_TIMEOUT
+    assert res.json()["detail"] == "Demorou"
+
+
+@pytest.mark.parametrize("back_status", [401, 403, 404, 422, 500])
 def test_export_back_auth_and_server_errors_become_502(
     admin_client, admin_token, mock_back, back_status
 ):

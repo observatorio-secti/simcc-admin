@@ -2,7 +2,6 @@ from http import HTTPStatus
 
 import httpx
 from fastapi import APIRouter, HTTPException
-from pydantic import ValidationError
 
 from simcc_admin.schemas import (
     DatasetExportRequest,
@@ -37,10 +36,16 @@ def _get_simcc_client() -> httpx.AsyncClient:
             status_code=HTTPStatus.BAD_GATEWAY,
             detail="SIMCC API URL is not configured",
         )
+    api_key = current_settings.SIMCC_INTERNAL_API_KEY.strip()
+    if not api_key:
+        raise HTTPException(
+            status_code=HTTPStatus.BAD_GATEWAY,
+            detail="SIMCC internal API key is not configured",
+        )
 
     return httpx.AsyncClient(
         base_url=base_url,
-        headers={"X-Internal-API-Key": current_settings.SIMCC_INTERNAL_API_KEY},
+        headers={"X-Internal-API-Key": api_key},
         timeout=EXPORT_TIMEOUT_SECONDS,
     )
 
@@ -82,11 +87,16 @@ async def export_dataset(
         )
 
     status = response.status_code
-    if status in (HTTPStatus.UNPROCESSABLE_ENTITY, HTTPStatus.NOT_FOUND):
-        # A mensagem orienta o usuário (ex.: trocar XLSX por CSV/Parquet)
+    message = _error_message(response)
+    if status in (HTTPStatus.UNPROCESSABLE_ENTITY, HTTPStatus.NOT_FOUND) and message:
+        # A mensagem orienta o usuário (ex.: trocar XLSX por CSV/Parquet).
+        # Sem o envelope da v2, é erro de rota ou deploy: cai no 502.
+        raise HTTPException(status_code=status, detail=message)
+
+    if status == HTTPStatus.GATEWAY_TIMEOUT:
         raise HTTPException(
-            status_code=status,
-            detail=_error_message(response) or f"SIMCC API error ({status})",
+            status_code=HTTPStatus.GATEWAY_TIMEOUT,
+            detail=message or "SIMCC API timed out",
         )
 
     if status in (HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN):
@@ -104,7 +114,7 @@ async def export_dataset(
 
     try:
         return DatasetExportResult.model_validate(response.json())
-    except ValueError, ValidationError:
+    except ValueError:
         raise HTTPException(
             status_code=HTTPStatus.BAD_GATEWAY,
             detail="Unexpected response format from SIMCC API",
