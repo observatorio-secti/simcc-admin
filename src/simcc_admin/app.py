@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from simcc_admin.routers import academic, admins, etl, me
+from simcc_admin.routers import academic, admins, datasets, etl, me
 from simcc_admin.settings import Settings
 
 settings = Settings()
@@ -55,6 +55,7 @@ app.add_middleware(
 app.include_router(me.router)
 app.include_router(admins.router)
 app.include_router(etl.router)
+app.include_router(datasets.router)
 app.include_router(academic.router)
 
 
